@@ -4,28 +4,46 @@ Experimental Steam / Mania Mod Loader project.
 
 ## Goal
 
-Reuse Sonic Mania's existing player entities and camera system to add local split-screen to Adventure Mode, without switching the game into Competition Mode or importing its race rules.
+Reuse Sonic Mania's existing player entities and camera system to add local split-screen to Adventure (Mania) Mode, without switching the game into Competition Mode or importing its race rules.
 
-## Reverse-engineering notes
+## Verified initialization paths
 
-The public Sonic Mania decompilation exposes two relevant initialization paths:
+The public Sonic Mania decompilation (RSDKModding/Sonic-Mania-Decompilation, Player.c) has three useful reference points:
 
-- `Player_LoadSprites()` is the normal Adventure-style path. It initializes the primary player and optionally a sidekick.
-- `Player_LoadSpritesVS()` is the Competition path. It copies the spawn entity into player slots, assigns each selected character, assigns controller IDs, and calls `Camera_SetTargetEntity(i, player)`.
-- Sonic Mania Addendum contains `Player_LoadSpritesCoop()`. Its implementation expands the same pattern to four player slots, initializes existing player entities, assigns each controller, sets each camera target, and adds cameras.
+- Player_StageLoad() chooses Player_LoadSpritesVS() only when globals->gameMode == MODE_COMPETITION; otherwise it calls Player_LoadSprites().
+- Player_LoadSprites() initializes the normal player and optional sidekick, with the normal single-player camera setup.
+- Player_LoadSpritesVS() loops over the Competition Session's player count, copies the existing spawn entity into player slots, assigns the selected character to each slot, and creates a camera for each player.
 
-The Addendum implementation is a reference for the initialization algorithm, not a drop-in patch: it depends on Addendum-specific options and may target a different game build.
+Sonic Mania Addendum (KiaraGale/Sonic-Mania-Addendum, Player.c) provides a more direct co-op reference:
+
+- Its Player_StageLoad() keeps globals->gameMode == MODE_MANIA and selects the co-op path only when its own co-op options enable more than one player.
+- Before loading co-op players, it sets VIDEOSETTING_SCREENCOUNT to the configured player count.
+- Player_LoadSpritesCoop() copies the existing spawn entity into player slots 0–3, assigns the selected character and controller ID, calls Camera_SetTargetEntity(p, player), and adds a camera for each player.
+- The Addendum routine also relies on Addendum-specific globals, options, player-count data, and other changes elsewhere in that project. It cannot simply be copied into the stock Steam game.
+
+This confirms the intended architecture: keep Adventure/Mania mode active, but use a co-op player/camera initialization path. It also confirms that we should reuse the engine's player slots instead of inventing new player objects.
+
+## Important Steam mod-loader constraint
+
+Codes.lst is the loader's memory-code/patch format (for example, write8, write16, writenop, and conditional code blocks). It does not compile or execute a new C function such as Player_LoadSpritesCoop().
+
+For Steam code mods, the documented mod format uses DLLFile= to load a ManiaAPI code DLL. Therefore, a data-only mod.ini plus Codes.lst is not sufficient for implementing the custom initialization logic described above. A DLL may be avoidable only if the entire feature can be expressed safely as verified static patches, which has not been established and is unlikely for the full co-op setup.
 
 ## Current status
 
-- Mania Mod Loader manifest: present (`mod.ini`, TargetVersion 5).
-- Codes list: present (`Codes.lst`).
-- Runtime patch: **not implemented yet**.
-- Steam executable addresses/signatures: **not verified yet**.
-- Build artifact: **none**.
+- mod.ini: present, currently declares Codes=Codes.lst.
+- Codes.lst: present as an intentionally empty baseline; no guessed addresses.
+- Co-op runtime implementation: not implemented.
+- Steam executable version / address map: not verified.
+- DLL / build artifact: none.
+- In-game test: not performed.
 
-No guessed addresses or placeholder executable patches are included. The next step is to identify the exact Steam build and map the original initialization call site and camera setup before writing a patch.
+## Next technical steps
 
-## Compatibility
+1. Identify the exact Steam game executable version and Mania Mod Loader / ManiaAPI target.
+2. Inspect the Competition player initialization and camera code in the matching Steam build.
+3. Build a small ManiaAPI DLL that hooks the correct Adventure initialization point and adapts the Addendum-style player/camera setup without changing the game mode.
+4. Add the correct DLLFile= entry only once the DLL exists and is built for the matching API.
+5. Test incrementally: two-player initialization, independent controls, camera split layout, respawn/death, transitions, and then more players if supported.
 
-A `mod.ini` and `Codes.lst` alone do not make split-screen functional; the code patch still has to be implemented and tested against the user's exact game build.
+No placeholder addresses or pretend build artifacts are included.
