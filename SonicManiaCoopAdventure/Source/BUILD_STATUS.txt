@@ -1,0 +1,4 @@
+Checkpoint 0.6.1 — source-only bootstrap.
+Implemented: viewport math, camera-state helpers, config parsing, controller mapping, ManiaAPI ABI entrypoint.
+Not implemented: game hooks, P2 runtime control, independent split-screen rendering, compilation, in-game testing.
+This is not a playable mod. No DLL is included.
