@@ -1,0 +1,50 @@
+name: Build Co-op Adventure (Win32)
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout project
+        uses: actions/checkout@v4
+
+      - name: Download source checkpoint
+        shell: pwsh
+        run: |
+          Invoke-WebRequest -Uri "https://github.com/sonicmaniabrabasso/Coop-mod-Sonic-mania/raw/main/source-checkpoint-0.6.1.zip" -OutFile checkpoint.zip
+          Expand-Archive checkpoint.zip -DestinationPath checkpoint
+          Copy-Item "checkpoint/SonicManiaCoopAdventure" "SonicManiaCoopAdventure" -Recurse
+
+      - name: Fetch ManiaAPI and Mania Mod Loader SDKs
+        shell: pwsh
+        run: |
+          git config --global url."https://github.com/".insteadOf "git@github.com:"
+          git clone --recurse-submodules https://github.com/Xeeynamo/SonicManiaAPI-Samples.git sdk-samples
+          Copy-Item "sdk-samples/ManiaAPI" "SonicManiaCoopAdventure/ManiaAPI" -Recurse
+          Copy-Item "sdk-samples/mania-mod-loader" "SonicManiaCoopAdventure/mania-mod-loader" -Recurse
+
+      - name: Build Win32 DLL
+        shell: pwsh
+        run: |
+          $project = "SonicManiaCoopAdventure/Source/CoopAdventure.vcxproj"
+          msbuild $project /m /p:Configuration=Release /p:Platform=Win32 /verbosity:minimal
+
+      - name: Verify DLL output
+        shell: pwsh
+        run: |
+          $dll = "SonicManiaCoopAdventure/Source/CoopAdventure.dll"
+          if (!(Test-Path $dll)) { throw "Build did not produce CoopAdventure.dll" }
+          Get-Item $dll | Format-List Name,Length
+
+      - name: Upload mod build
+        uses: actions/upload-artifact@v4
+        with:
+          name: Sonic-Mania-Co-op-Adventure-Win32
+          path: |
+            SonicManiaCoopAdventure/Source/CoopAdventure.dll
+            SonicManiaCoopAdventure/mod.ini
+          if-no-files-found: error
