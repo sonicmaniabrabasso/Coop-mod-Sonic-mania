@@ -1,0 +1,4 @@
+; Sonic Mania Adventure Split-Screen
+; Initial clean baseline.
+; No executable patches are included until Competition Mode camera/player
+; routines and safe Steam addresses are verified.
