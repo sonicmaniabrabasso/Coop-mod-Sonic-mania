@@ -29,18 +29,30 @@ jobs:
           $solution = "SonicManiaCoopAdventure/Source/CoopAdventure.sln"
           msbuild $solution /m /p:Configuration=Release /p:Platform=Win32 /verbosity:minimal
 
-      - name: Verify DLL output
+      - name: Assemble installable mod folder
         shell: pwsh
         run: |
-          $dll = "SonicManiaCoopAdventure/Source/CoopAdventure.dll"
-          if (!(Test-Path $dll)) { throw "Build did not produce CoopAdventure.dll" }
-          Get-Item $dll | Format-List Name,Length
+          $source = "SonicManiaCoopAdventure"
+          $dist = "dist/SonicManiaCoopAdventure"
+          New-Item -ItemType Directory -Force -Path "$dist/Data" | Out-Null
 
-      - name: Upload mod build
+          Copy-Item "$source/mod.ini" "$dist/mod.ini"
+          Copy-Item "$source/Source/CoopAdventure.dll" "$dist/CoopAdventure.dll"
+          Copy-Item "$source/Codes.lst" "$dist/Codes.lst"
+          Copy-Item "$source/Read Me Zone.txt" "$dist/Read Me Zone.txt"
+          Copy-Item "$source/Data/*" "$dist/Data" -Recurse -Force
+
+          if (!(Test-Path "$dist/mod.ini")) { throw "mod.ini missing from package root" }
+          if (!(Test-Path "$dist/CoopAdventure.dll")) { throw "DLL missing from package root" }
+          if (!(Test-Path "$dist/Data")) { throw "Data folder missing from package root" }
+
+          Write-Host "Install package contents:"
+          Get-ChildItem $dist -Recurse | Select-Object FullName
+
+      - name: Upload installable mod package
         uses: actions/upload-artifact@v4
         with:
-          name: Sonic-Mania-Co-op-Adventure-Win32
-          path: |
-            SonicManiaCoopAdventure/Source/CoopAdventure.dll
-            SonicManiaCoopAdventure/mod.ini
+          name: Sonic-Mania-Co-op-Adventure-0.6.2-Win32
+          path: dist/SonicManiaCoopAdventure/
           if-no-files-found: error
+          compression-level: 9
