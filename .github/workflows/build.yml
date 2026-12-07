@@ -1,58 +1,32 @@
-name: Build Co-op Adventure (Win32)
-
+name: Build mod DLL
 on:
   push:
-    branches: [main]
+    branches: [ "rewrite/adventure-split-screen" ]
   workflow_dispatch:
-
 jobs:
   build:
     runs-on: windows-latest
     steps:
       - name: Checkout project
         uses: actions/checkout@v4
-
-      - name: Add MSBuild to PATH
+      - name: Fetch ManiaAPI and loader headers
+        shell: pwsh
+        run: |
+          git clone --depth 1 https://github.com/thesupersonic16/ManiaAPI.git ManiaAPI
+          git clone --depth 1 https://github.com/sonicretro/mania-mod-loader.git mania-mod-loader
+      - name: Add MSBuild
         uses: microsoft/setup-msbuild@v2
-
-      - name: Fetch ManiaAPI and Mania Mod Loader SDKs
-        shell: pwsh
-        run: |
-          git config --global url."https://github.com/".insteadOf "git@github.com:"
-          git clone --recurse-submodules https://github.com/Xeeynamo/SonicManiaAPI-Samples.git sdk-samples
-          Copy-Item "sdk-samples/ManiaAPI" "SonicManiaCoopAdventure/ManiaAPI" -Recurse
-          Copy-Item "sdk-samples/mania-mod-loader" "SonicManiaCoopAdventure/mania-mod-loader" -Recurse
-
       - name: Build Win32 DLL
+        run: msbuild AdventureCoop.vcxproj /m /p:Configuration=Release /p:Platform=Win32
+      - name: Assemble mod folder
         shell: pwsh
         run: |
-          $solution = "SonicManiaCoopAdventure/Source/CoopAdventure.sln"
-          msbuild $solution /m /p:Configuration=Release /p:Platform=Win32 /verbosity:minimal
-
-      - name: Assemble installable mod folder
-        shell: pwsh
-        run: |
-          $source = "SonicManiaCoopAdventure"
-          $dist = "dist/SonicManiaCoopAdventure"
-          New-Item -ItemType Directory -Force -Path "$dist/Data" | Out-Null
-
-          Copy-Item "$source/mod.ini" "$dist/mod.ini"
-          Copy-Item "$source/Source/CoopAdventure.dll" "$dist/CoopAdventure.dll"
-          Copy-Item "$source/Codes.lst" "$dist/Codes.lst"
-          Copy-Item "$source/Read Me Zone.txt" "$dist/Read Me Zone.txt"
-          Copy-Item "$source/Data/*" "$dist/Data" -Recurse -Force
-
-          if (!(Test-Path "$dist/mod.ini")) { throw "mod.ini missing from package root" }
-          if (!(Test-Path "$dist/CoopAdventure.dll")) { throw "DLL missing from package root" }
-          if (!(Test-Path "$dist/Data")) { throw "Data folder missing from package root" }
-
-          Write-Host "Install package contents:"
-          Get-ChildItem $dist -Recurse | Select-Object FullName
-
-      - name: Upload installable mod package
+          New-Item -ItemType Directory -Force -Path package | Out-Null
+          Copy-Item mod.ini package/
+          Copy-Item build/Release/SonicManiaAdventureCoop.dll package/
+      - name: Upload mod package
         uses: actions/upload-artifact@v4
         with:
-          name: Sonic-Mania-Co-op-Adventure-0.6.2-Win32
-          path: dist/SonicManiaCoopAdventure/
+          name: SonicManiaAdventureCoop
+          path: package/
           if-no-files-found: error
-          compression-level: 9
