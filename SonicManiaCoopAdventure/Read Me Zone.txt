@@ -1,0 +1,5 @@
+SONIC MANIA CO-OP ADVENTURE — DEV CHECKPOINT 0.6.1
+
+This is a source checkpoint, not an installable/playable mod.
+It contains configuration, viewport math, camera helpers, controller mapping, and a ManiaAPI entry point.
+Runtime hooks, P2 control, independent split-screen rendering, compilation, and in-game testing remain unfinished.
