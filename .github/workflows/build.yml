@@ -23,8 +23,8 @@ jobs:
       - name: Build Win32 DLL
         shell: pwsh
         run: |
-          $project = "SonicManiaCoopAdventure/Source/CoopAdventure.vcxproj"
-          msbuild $project /m /p:Configuration=Release /p:Platform=Win32 /verbosity:minimal
+          $solution = "SonicManiaCoopAdventure/Source/CoopAdventure.sln"
+          msbuild $solution /m /p:Configuration=Release /p:Platform=Win32 /verbosity:minimal
 
       - name: Verify DLL output
         shell: pwsh
